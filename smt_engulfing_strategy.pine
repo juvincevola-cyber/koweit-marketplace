@@ -5,6 +5,8 @@
 //  Checklist codée (dans l'ordre de la vidéo) :
 //   1. Contexte : le prix revient dans une liquidité interne (FVG) de l'unité
 //      supérieure, qui donne le biais (FVG haussier -> achats, baissier -> ventes).
+//      Règle perso : un FVG haussier n'est valide qu'en discount (sous le 50 %
+//      du range), un FVG baissier qu'en premium (au-dessus du 50 %).
 //   2. Divergence SMT avec un actif corrélé : l'un fait un nouvel extrême,
 //      l'autre refuse (sommet plus bas contre sommet plus haut, etc.).
 //   3. Bougie englobante STRICTE dans le sens du biais : elle couvre toute la
@@ -18,7 +20,7 @@
 strategy("SMT + Englobante [MrCHART]", overlay = true,
      initial_capital = 10000, process_orders_on_close = true,
      commission_type = strategy.commission.percent, commission_value = 0.0,
-     pyramiding = 0, max_lines_count = 500, max_labels_count = 500)
+     pyramiding = 0, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 500)
 
 // === INPUTS ===
 grpSmt = "Divergence SMT"
@@ -38,6 +40,10 @@ useCtx    = input.bool(true, "Exiger le retour dans un FVG de l'unité supérieu
 ctxTF     = input.timeframe("240", "Unité de temps du contexte", group = grpCtx)
 touchLook = input.int(20, "Le prix a touché la zone dans les X dernières bougies", minval = 1, group = grpCtx)
 showZones = input.bool(true, "Afficher les zones", group = grpCtx)
+usePD     = input.bool(true, "Premium / discount : acheter en discount, vendre en premium", group = grpCtx,
+     tooltip = "Un FVG haussier n'est valide que s'il est sous l'équilibre (50 %) du range de l'unité supérieure, un FVG baissier que s'il est au-dessus.")
+rangeLen  = input.int(3, "Force des swings du range (unité supérieure)", minval = 1, group = grpCtx)
+maxZones  = input.int(10, "Nombre max de FVG suivis par sens", minval = 1, maxval = 50, group = grpCtx)
 
 grpRisk = "Gestion du trade"
 rr        = input.float(2.0, "Ratio risque / rendement", minval = 0.5, step = 0.5, group = grpRisk)
@@ -125,32 +131,102 @@ bullArmed = nz(ta.barssince(smtBull), 9999) <= smtValid
 engBull = close[1] < open[1] and close > open and close > high[1] and (not fullWick or low <= low[1])
 engBear = close[1] > open[1] and close < open and close < low[1] and (not fullWick or high >= high[1])
 
-// === CONTEXTE : FVG DE L'UNITÉ SUPÉRIEURE (dernière bougie clôturée, sans repaint) ===
-f_fvg() =>
-    var float bTop = na
-    var float bBot = na
-    var float sTop = na
-    var float sBot = na
-    if low > high[2]
-        bTop := low
-        bBot := high[2]
-    if high < low[2]
-        sTop := low[2]
-        sBot := high
-    if not na(bBot) and close < bBot
-        bTop := na
-        bBot := na
-    if not na(sTop) and close > sTop
-        sTop := na
-        sBot := na
-    [bTop[1], bBot[1], sTop[1], sBot[1]]
+// === CONTEXTE : FVG + PREMIUM / DISCOUNT DE L'UNITÉ SUPÉRIEURE (bougies clôturées, sans repaint) ===
+// Range = dernier swing bas -> dernier swing haut de l'unité supérieure ; il s'étire
+// quand le prix casse un extrême. Équilibre = 50 %. Dessous = discount, dessus = premium.
+f_ctx(n) =>
+    var float rHi = na
+    var float rLo = na
+    hp = ta.pivothigh(high, n, n)
+    lp = ta.pivotlow(low, n, n)
+    if not na(hp)
+        rHi := hp
+    if not na(lp)
+        rLo := lp
+    if not na(rHi) and high > rHi
+        rHi := high
+    if not na(rLo) and low < rLo
+        rLo := low
+    [high[1], low[1], close[1], high[3], low[3], time[1], rHi[1], rLo[1]]
 
-[zBT, zBB, zST, zSB] = request.security(syminfo.tickerid, ctxTF, f_fvg(), lookahead = barmerge.lookahead_on)
+[hH1, hL1, hC1, hH3, hL3, hT1, rHi, rLo] = request.security(syminfo.tickerid, ctxTF, f_ctx(rangeLen), lookahead = barmerge.lookahead_on)
+eq = (rHi + rLo) / 2
 
-inBull = not na(zBT) and low <= zBT and high >= zBB
-inBear = not na(zSB) and high >= zSB and low <= zST
-ctxBull = not useCtx or (nz(ta.barssince(inBull), 9999) <= touchLook and close > zBB)
-ctxBear = not useCtx or (nz(ta.barssince(inBear), 9999) <= touchLook and close < zST)
+// FVG suivis : plusieurs par sens, pour garder un FVG en discount même si un plus récent est en premium
+var array<float> bTops  = array.new<float>()
+var array<float> bBots  = array.new<float>()
+var array<int>   bTouch = array.new<int>()
+var array<box>   bBoxes = array.new<box>()
+var array<float> sTops  = array.new<float>()
+var array<float> sBots  = array.new<float>()
+var array<int>   sTouch = array.new<int>()
+var array<box>   sBoxes = array.new<box>()
+
+f_remove(tops, bots, touch, boxes, i) =>
+    array.remove(tops, i)
+    array.remove(bots, i)
+    array.remove(touch, i)
+    b = array.remove(boxes, i)
+    if not na(b)
+        box.delete(b)
+
+newHtf = not na(hT1) and hT1 != nz(hT1[1])
+if newHtf and not na(hH3)
+    // nouveau FVG sur la dernière bougie clôturée de l'unité supérieure
+    if hL1 > hH3
+        array.push(bTops, hL1)
+        array.push(bBots, hH3)
+        array.push(bTouch, -100000)
+        array.push(bBoxes, showZones and useCtx ? box.new(bar_index, hL1, bar_index + 1, hH3, border_color = na, bgcolor = color.new(color.green, 85), extend = extend.right) : na)
+        if array.size(bTops) > maxZones
+            f_remove(bTops, bBots, bTouch, bBoxes, 0)
+    if hH1 < hL3
+        array.push(sTops, hL3)
+        array.push(sBots, hH1)
+        array.push(sTouch, -100000)
+        array.push(sBoxes, showZones and useCtx ? box.new(bar_index, hL3, bar_index + 1, hH1, border_color = na, bgcolor = color.new(color.red, 85), extend = extend.right) : na)
+        if array.size(sTops) > maxZones
+            f_remove(sTops, sBots, sTouch, sBoxes, 0)
+    // invalidation : clôture de l'unité supérieure au-delà de la zone
+    if array.size(bTops) > 0
+        for i = array.size(bTops) - 1 to 0
+            if hC1 < array.get(bBots, i)
+                f_remove(bTops, bBots, bTouch, bBoxes, i)
+    if array.size(sTops) > 0
+        for i = array.size(sTops) - 1 to 0
+            if hC1 > array.get(sTops, i)
+                f_remove(sTops, sBots, sTouch, sBoxes, i)
+
+// Zone valide = bon côté de l'équilibre + touchée récemment + pas clôturé au travers
+okBull = false
+if array.size(bTops) > 0
+    for i = 0 to array.size(bTops) - 1
+        top = array.get(bTops, i)
+        bot = array.get(bBots, i)
+        if low <= top and high >= bot
+            array.set(bTouch, i, bar_index)
+        pdOk = not usePD or (not na(eq) and (top + bot) / 2 < eq)
+        if pdOk and bar_index - array.get(bTouch, i) <= touchLook and close > bot
+            okBull := true
+        bx = array.get(bBoxes, i)
+        if not na(bx)
+            box.set_bgcolor(bx, pdOk ? color.new(color.green, 80) : color.new(color.gray, 90))
+okBear = false
+if array.size(sTops) > 0
+    for i = 0 to array.size(sTops) - 1
+        top = array.get(sTops, i)
+        bot = array.get(sBots, i)
+        if high >= bot and low <= top
+            array.set(sTouch, i, bar_index)
+        pdOk = not usePD or (not na(eq) and (top + bot) / 2 > eq)
+        if pdOk and bar_index - array.get(sTouch, i) <= touchLook and close < top
+            okBear := true
+        bx = array.get(sBoxes, i)
+        if not na(bx)
+            box.set_bgcolor(bx, pdOk ? color.new(color.red, 80) : color.new(color.gray, 90))
+
+ctxBull = not useCtx or okBull
+ctxBear = not useCtx or okBear
 
 // === SESSION ===
 dow = dayofweek(time, tz)
@@ -196,12 +272,10 @@ inPos = strategy.position_size != 0
 plot(inPos ? slLvl : na, "Stop-loss", color = color.red, style = plot.style_linebr, linewidth = 2)
 plot(inPos ? tpLvl : na, "Take-profit", color = color.lime, style = plot.style_linebr, linewidth = 2)
 
-zb1 = plot(showZones and useCtx ? zBT : na, "FVG haussier haut", color = color.new(color.green, 70), style = plot.style_linebr)
-zb2 = plot(showZones and useCtx ? zBB : na, "FVG haussier bas", color = color.new(color.green, 70), style = plot.style_linebr)
-fill(zb1, zb2, color = color.new(color.green, 88))
-zs1 = plot(showZones and useCtx ? zST : na, "FVG baissier haut", color = color.new(color.red, 70), style = plot.style_linebr)
-zs2 = plot(showZones and useCtx ? zSB : na, "FVG baissier bas", color = color.new(color.red, 70), style = plot.style_linebr)
-fill(zs1, zs2, color = color.new(color.red, 88))
+showPD = showZones and useCtx and usePD
+plot(showPD ? rHi : na, "Haut du range", color = color.new(color.red, 50), style = plot.style_linebr)
+plot(showPD ? eq : na, "Équilibre 50 %", color = color.new(color.gray, 20), style = plot.style_linebr, linewidth = 2)
+plot(showPD ? rLo : na, "Bas du range", color = color.new(color.green, 50), style = plot.style_linebr)
 
 plotshape(longSig,  "Achat", shape.labelup,   location.belowbar, color.green, text = "BUY",  textcolor = color.white, size = size.small)
 plotshape(shortSig, "Vente", shape.labeldown, location.abovebar, color.red,   text = "SELL", textcolor = color.white, size = size.small)
