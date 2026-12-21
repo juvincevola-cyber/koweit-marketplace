@@ -1,0 +1,157 @@
+//@version=6
+// ============================================================================
+//  Ribbon Strike Strategy — version backtestable de "Ribbon Strike [GoldLineTraders]"
+//
+//  Signal de base (identique à l'original) : croisement EMA 11 / EMA 34.
+//  Ajouts :
+//   - strategy() : vrai backtest (onglet "Testeur de stratégie").
+//   - Filtre EMA 200 : BUY seulement au-dessus, SELL seulement en dessous.
+//   - Filtre multi-unités de temps (inclut le 4H, bug de l'original corrigé),
+//     calculé sur bougies clôturées pour ne pas repeindre.
+//   - SL = 2 x ATR(14), 4 TP à 1R / 2R / 3R / 4R avec sorties partielles.
+//   - Stop ramené au prix d'entrée (break-even) après TP1.
+//   - Sortie optionnelle sur croisement contraire (comme l'original).
+// ============================================================================
+strategy("Ribbon Strike Strategy", overlay = true,
+     initial_capital = 10000,
+     default_qty_type = strategy.percent_of_equity, default_qty_value = 10,
+     commission_type = strategy.commission.percent, commission_value = 0.05,
+     slippage = 2, pyramiding = 0)
+
+// === INPUTS ===
+grpSig = "Signal"
+fastLen     = input.int(11, "EMA rapide", minval = 1, group = grpSig)
+slowLen     = input.int(34, "EMA lente", minval = 1, group = grpSig)
+tradeDir    = input.string("Les deux", "Sens des trades", options = ["Les deux", "Long seulement", "Short seulement"], group = grpSig)
+showRibbon  = input.bool(true, "Afficher le ruban EMA (visuel)", group = grpSig)
+
+grpFil = "Filtres"
+useEma200   = input.bool(true, "Filtre EMA 200", group = grpFil)
+ema200Len   = input.int(200, "Longueur EMA tendance", minval = 1, group = grpFil)
+useMTF      = input.bool(true, "Filtre multi-unités de temps", group = grpFil,
+     tooltip = "Choisissez des unités de temps supérieures ou égales à celle du graphique.")
+tf1         = input.timeframe("60", "Unité de temps 1", group = grpFil)
+tf2         = input.timeframe("240", "Unité de temps 2", group = grpFil)
+tf3         = input.timeframe("D", "Unité de temps 3", group = grpFil)
+minAgree    = input.int(2, "Nombre minimum d'unités d'accord", minval = 1, maxval = 3, group = grpFil)
+
+grpRisk = "Gestion du trade"
+atrLen      = input.int(14, "Longueur ATR", minval = 1, group = grpRisk)
+slMult      = input.float(2.0, "Multiplicateur ATR pour le SL", minval = 0.1, step = 0.1, group = grpRisk)
+tpFactor    = input.float(1.0, "Écart entre TP (en R)", minval = 0.1, step = 0.1, group = grpRisk)
+tpCount     = input.int(4, "Nombre de TP", minval = 1, maxval = 4, group = grpRisk)
+useBE       = input.bool(true, "Stop au prix d'entrée après TP1", group = grpRisk)
+exitOnOpp   = input.bool(true, "Sortir sur croisement contraire", group = grpRisk)
+
+grpDash = "Tableau"
+showDash    = input.bool(true, "Afficher le tableau", group = grpDash)
+
+// === CALCULS ===
+emaFast = ta.ema(close, fastLen)
+emaSlow = ta.ema(close, slowLen)
+ema200  = ta.ema(close, ema200Len)
+atr     = ta.atr(atrLen)
+
+rawLong  = ta.crossover(emaFast, emaSlow)
+rawShort = ta.crossunder(emaFast, emaSlow)
+
+// Tendance d'une unité de temps supérieure, sur la dernière bougie CLÔTURÉE (pas de repaint)
+f_bull(tf) =>
+    [f, s] = request.security(syminfo.tickerid, tf, [ta.ema(close, fastLen)[1], ta.ema(close, slowLen)[1]], lookahead = barmerge.lookahead_on)
+    f > s
+
+bull1 = f_bull(tf1)
+bull2 = f_bull(tf2)
+bull3 = f_bull(tf3)
+bullCount = (bull1 ? 1 : 0) + (bull2 ? 1 : 0) + (bull3 ? 1 : 0)
+bearCount = 3 - bullCount
+
+allowLong  = tradeDir != "Short seulement"
+allowShort = tradeDir != "Long seulement"
+
+longOk  = rawLong  and allowLong  and (not useEma200 or close > ema200) and (not useMTF or bullCount >= minAgree)
+shortOk = rawShort and allowShort and (not useEma200 or close < ema200) and (not useMTF or bearCount >= minAgree)
+
+// === ÉTAT DU TRADE ===
+var int   dir      = 0
+var float slLvl    = na
+var bool  beActive = false
+var array<float> tps = array.new<float>(4, na)
+
+// Break-even : TP1 touché pendant que la position est ouverte
+if useBE and not beActive and not na(array.get(tps, 0))
+    if (strategy.position_size > 0 and high >= array.get(tps, 0)) or (strategy.position_size < 0 and low <= array.get(tps, 0))
+        beActive := true
+
+// Sortie sur croisement contraire (même si les filtres bloquent l'entrée inverse)
+if exitOnOpp
+    // (si l'entrée inverse est autorisée, strategy.entry s'occupe déjà du retournement)
+    if strategy.position_size > 0 and rawShort and not shortOk
+        strategy.close("Long", comment = "Croisement contraire")
+    if strategy.position_size < 0 and rawLong and not longOk
+        strategy.close("Short", comment = "Croisement contraire")
+
+// Nouveau signal : on fige SL et TP au prix de clôture du signal
+newSignal = (longOk and strategy.position_size <= 0) or (shortOk and strategy.position_size >= 0)
+if newSignal
+    dir := longOk ? 1 : -1
+    risk = atr * slMult
+    slLvl := close - dir * risk
+    beActive := false
+    for i = 0 to 3
+        array.set(tps, i, i < tpCount ? close + dir * risk * tpFactor * (i + 1) : na)
+    if dir > 0
+        strategy.entry("Long", strategy.long, comment = "BUY")
+        alert("BUY " + syminfo.ticker + " @ " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+    else
+        strategy.entry("Short", strategy.short, comment = "SELL")
+        alert("SELL " + syminfo.ticker + " @ " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+
+// Sorties partielles : chaque TP ferme une part égale, le dernier ferme le reste
+stopPx = beActive and strategy.position_size != 0 ? strategy.position_avg_price : slLvl
+if dir != 0 and (strategy.position_size != 0 or newSignal)
+    entryId = dir > 0 ? "Long" : "Short"
+    pfx     = dir > 0 ? "L-" : "S-"
+    for i = 0 to tpCount - 1
+        pct = i == tpCount - 1 ? 100.0 : 100.0 / tpCount
+        strategy.exit(pfx + "TP" + str.tostring(i + 1), from_entry = entryId, qty_percent = pct,
+             limit = array.get(tps, i), stop = stopPx,
+             comment_profit = "TP" + str.tostring(i + 1), comment_loss = beActive ? "BE" : "SL")
+
+// === AFFICHAGE ===
+ribbonBull = emaFast > emaSlow
+plot(emaFast, "EMA rapide", color = ribbonBull ? #3096ff : color.gray, linewidth = 2)
+plot(emaSlow, "EMA lente", color = ribbonBull ? #dfecfb : color.gray, linewidth = 2)
+plot(showRibbon ? ta.ema(close, 5)  : na, "Ruban 5",  color = color.new(ribbonBull ? #1573d4 : color.gray, 50))
+plot(showRibbon ? ta.ema(close, 18) : na, "Ruban 18", color = color.new(ribbonBull ? #85c2ff : color.gray, 50))
+plot(showRibbon ? ta.ema(close, 24) : na, "Ruban 24", color = color.new(ribbonBull ? #b3d9ff : color.gray, 50))
+plot(ema200, "EMA 200", color = color.purple, linewidth = 2)
+
+inPos = strategy.position_size != 0
+plot(inPos ? stopPx : na, "SL", color = beActive ? color.yellow : color.red, style = plot.style_linebr, linewidth = 2)
+plot(inPos ? array.get(tps, 0) : na, "TP1", color = color.lime, style = plot.style_linebr)
+plot(inPos ? array.get(tps, 1) : na, "TP2", color = color.lime, style = plot.style_linebr)
+plot(inPos ? array.get(tps, 2) : na, "TP3", color = color.lime, style = plot.style_linebr)
+plot(inPos ? array.get(tps, 3) : na, "TP4", color = color.lime, style = plot.style_linebr)
+
+plotshape(longOk,  "BUY",  shape.labelup,   location.belowbar, color.green, text = "BUY",  textcolor = color.white, size = size.small)
+plotshape(shortOk, "SELL", shape.labeldown, location.abovebar, color.red,   text = "SELL", textcolor = color.white, size = size.small)
+// Croisements refusés par les filtres (petites croix grises)
+plotshape(rawLong  and not longOk,  "BUY filtré",  shape.xcross, location.belowbar, color.gray, size = size.tiny)
+plotshape(rawShort and not shortOk, "SELL filtré", shape.xcross, location.abovebar, color.gray, size = size.tiny)
+
+// === TABLEAU ===
+f_cell(t, row, name, bull) =>
+    table.cell(t, 0, row, name, text_color = color.black, bgcolor = #03f7ff, text_size = size.small)
+    table.cell(t, 1, row, bull ? "Haussier" : "Baissier", text_color = color.black,
+         bgcolor = bull ? #00ff00 : #ff0000, text_size = size.small)
+
+if showDash and barstate.islast
+    var table dash = table.new(position.bottom_right, 2, 6, bgcolor = color.new(color.rgb(33, 33, 33), 80), border_width = 1)
+    table.cell(dash, 0, 0, "TENDANCE", text_color = color.black, bgcolor = #03f7ff, text_size = size.small)
+    table.merge_cells(dash, 0, 0, 1, 0)
+    f_cell(dash, 1, tf1, bull1)
+    f_cell(dash, 2, tf2, bull2)
+    f_cell(dash, 3, tf3, bull3)
+    f_cell(dash, 4, "Combiné", bullCount >= minAgree)
+    f_cell(dash, 5, "EMA 200", close > ema200)
