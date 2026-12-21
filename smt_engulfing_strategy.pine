@@ -1,0 +1,207 @@
+//@version=6
+// ============================================================================
+//  SMT + Bougie englobante — modèle d'entrée MrCHART (série IRL -> ERL, épisode 5)
+//
+//  Checklist codée (dans l'ordre de la vidéo) :
+//   1. Contexte : le prix revient dans une liquidité interne (FVG) de l'unité
+//      supérieure, qui donne le biais (FVG haussier -> achats, baissier -> ventes).
+//   2. Divergence SMT avec un actif corrélé : l'un fait un nouvel extrême,
+//      l'autre refuse (sommet plus bas contre sommet plus haut, etc.).
+//   3. Bougie englobante STRICTE dans le sens du biais : elle couvre toute la
+//      bougie opposée précédente, mèche comprise, et clôture au-delà de son extrême.
+//   4. Entrée au marché à la clôture de l'englobante.
+//   5. Stop derrière le swing de la divergence + marge de 1 à 2 pips.
+//   6. Objectif 1 pour 2 (2R).
+//
+//  Alignement conseillé : contexte Daily -> graphique H1, H4 -> M15, H1 -> M5.
+// ============================================================================
+strategy("SMT + Englobante [MrCHART]", overlay = true,
+     initial_capital = 10000, process_orders_on_close = true,
+     commission_type = strategy.commission.percent, commission_value = 0.0,
+     pyramiding = 0, max_lines_count = 500, max_labels_count = 500)
+
+// === INPUTS ===
+grpSmt = "Divergence SMT"
+corrSym   = input.symbol("OANDA:XAGUSD", "Actif corrélé", group = grpSmt,
+     tooltip = "Exemples : GBPUSD <-> EURUSD, NZDUSD <-> AUDUSD, US100 <-> US500, or <-> argent. Pour l'or contre le DXY, cochez 'Corrélation inverse'.")
+corrInv   = input.bool(false, "Corrélation inverse", group = grpSmt)
+pivLen    = input.int(3, "Force des swings (bougies de chaque côté)", minval = 1, group = grpSmt)
+swingWin  = input.int(5, "Fenêtre du nouveau swing (bougies)", minval = 1, group = grpSmt)
+smtValid  = input.int(3, "Bougies max entre SMT et englobante", minval = 0, group = grpSmt)
+
+grpEng = "Bougie englobante"
+fullWick  = input.bool(true, "Englober toute la bougie, mèche comprise", group = grpEng,
+     tooltip = "Haussier : plus bas <= plus bas précédent ET clôture > plus haut précédent. Décochez pour n'exiger que la clôture au-delà de l'extrême.")
+
+grpCtx = "Contexte (liquidité interne)"
+useCtx    = input.bool(true, "Exiger le retour dans un FVG de l'unité supérieure", group = grpCtx)
+ctxTF     = input.timeframe("240", "Unité de temps du contexte", group = grpCtx)
+touchLook = input.int(20, "Le prix a touché la zone dans les X dernières bougies", minval = 1, group = grpCtx)
+showZones = input.bool(true, "Afficher les zones", group = grpCtx)
+
+grpRisk = "Gestion du trade"
+rr        = input.float(2.0, "Ratio risque / rendement", minval = 0.5, step = 0.5, group = grpRisk)
+marginPip = input.float(2.0, "Marge du stop (pips)", minval = 0, step = 0.5, group = grpRisk)
+pipIn     = input.float(0.0, "Taille d'un pip (0 = auto)", minval = 0, group = grpRisk,
+     tooltip = "Auto = 10 x le plus petit pas de prix (0,0001 sur EURUSD, 0,1 sur l'or). À renseigner pour les indices.")
+stopMode  = input.string("Swing le plus extrême", "Stop derrière", options = ["Swing le plus extrême", "Swing le plus récent"], group = grpRisk)
+riskPct   = input.float(1.0, "Risque par trade (% du capital)", minval = 0.1, step = 0.1, group = grpRisk)
+tradeDir  = input.string("Les deux", "Sens des trades", options = ["Les deux", "Achats seulement", "Ventes seulement"], group = grpRisk)
+
+grpSess = "Session (optionnel)"
+useSess   = input.bool(false, "Filtrer par horaire", group = grpSess)
+sess      = input.session("0700-1000", "Horaire", group = grpSess)
+tz        = input.string("America/Toronto", "Fuseau horaire", group = grpSess)
+tueThu    = input.bool(true, "Mardi à jeudi seulement", group = grpSess)
+
+// === ACTIF CORRÉLÉ (même unité de temps) ===
+[cHigh, cLow] = request.security(corrSym, timeframe.period, [high, low])
+cH = corrInv ? -cLow : cHigh
+cL = corrInv ? -cHigh : cLow
+
+// === SWINGS DE RÉFÉRENCE (confirmés) ===
+ph = ta.pivothigh(high, pivLen, pivLen)
+pl = ta.pivotlow(low, pivLen, pivLen)
+cHwin = ta.highest(cH, 2 * pivLen + 1)   // valeur de l'actif corrélé autour du même swing
+cLwin = ta.lowest(cL, 2 * pivLen + 1)
+
+var float refH = na
+var float refHc = na
+var int   refHbar = na
+var float refL = na
+var float refLc = na
+var int   refLbar = na
+if not na(ph)
+    refH := ph
+    refHc := cHwin
+    refHbar := bar_index - pivLen
+if not na(pl)
+    refL := pl
+    refLc := cLwin
+    refLbar := bar_index - pivLen
+
+// === NOUVEAU SWING ET DIVERGENCE ===
+curH  = ta.highest(high, swingWin)
+curHc = ta.highest(cH, swingWin)
+curHo = ta.highestbars(high, swingWin)
+curL  = ta.lowest(low, swingWin)
+curLc = ta.lowest(cL, swingWin)
+curLo = ta.lowestbars(low, swingWin)
+
+validH = not na(refHbar) and bar_index - swingWin >= refHbar and not na(refHc) and not na(curHc)
+validL = not na(refLbar) and bar_index - swingWin >= refLbar and not na(refLc) and not na(curLc)
+
+// Un seul des deux actifs dépasse l'extrême précédent -> divergence
+smtBear = validH and ((curH > refH) != (curHc > refHc))
+smtBull = validL and ((curL < refL) != (curLc < refLc))
+
+var float bearStopRef = na
+var float bullStopRef = na
+var int   bearX1 = na
+var float bearY1 = na
+var int   bearX2 = na
+var float bearY2 = na
+var int   bullX1 = na
+var float bullY1 = na
+var int   bullX2 = na
+var float bullY2 = na
+if smtBear
+    bearStopRef := stopMode == "Swing le plus extrême" ? math.max(refH, curH) : curH
+    bearX1 := refHbar
+    bearY1 := refH
+    bearX2 := bar_index + curHo
+    bearY2 := curH
+if smtBull
+    bullStopRef := stopMode == "Swing le plus extrême" ? math.min(refL, curL) : curL
+    bullX1 := refLbar
+    bullY1 := refL
+    bullX2 := bar_index + curLo
+    bullY2 := curL
+
+bearArmed = nz(ta.barssince(smtBear), 9999) <= smtValid
+bullArmed = nz(ta.barssince(smtBull), 9999) <= smtValid
+
+// === BOUGIE ENGLOBANTE STRICTE ===
+engBull = close[1] < open[1] and close > open and close > high[1] and (not fullWick or low <= low[1])
+engBear = close[1] > open[1] and close < open and close < low[1] and (not fullWick or high >= high[1])
+
+// === CONTEXTE : FVG DE L'UNITÉ SUPÉRIEURE (dernière bougie clôturée, sans repaint) ===
+f_fvg() =>
+    var float bTop = na
+    var float bBot = na
+    var float sTop = na
+    var float sBot = na
+    if low > high[2]
+        bTop := low
+        bBot := high[2]
+    if high < low[2]
+        sTop := low[2]
+        sBot := high
+    if not na(bBot) and close < bBot
+        bTop := na
+        bBot := na
+    if not na(sTop) and close > sTop
+        sTop := na
+        sBot := na
+    [bTop[1], bBot[1], sTop[1], sBot[1]]
+
+[zBT, zBB, zST, zSB] = request.security(syminfo.tickerid, ctxTF, f_fvg(), lookahead = barmerge.lookahead_on)
+
+inBull = not na(zBT) and low <= zBT and high >= zBB
+inBear = not na(zSB) and high >= zSB and low <= zST
+ctxBull = not useCtx or (nz(ta.barssince(inBull), 9999) <= touchLook and close > zBB)
+ctxBear = not useCtx or (nz(ta.barssince(inBear), 9999) <= touchLook and close < zST)
+
+// === SESSION ===
+dow = dayofweek(time, tz)
+dayOk = not tueThu or dow == dayofweek.tuesday or dow == dayofweek.wednesday or dow == dayofweek.thursday
+sessOk = not useSess or (not na(time(timeframe.period, sess, tz)) and dayOk)
+
+// === SIGNAUX ===
+pip = pipIn > 0 ? pipIn : syminfo.mintick * 10
+longSig  = tradeDir != "Ventes seulement" and bullArmed and engBull and ctxBull and sessOk and strategy.position_size == 0
+shortSig = tradeDir != "Achats seulement" and bearArmed and engBear and ctxBear and sessOk and strategy.position_size == 0
+
+// extrêmes récents (calculés à chaque bougie, hors des blocs if)
+recentLow  = ta.lowest(low, smtValid + 1)
+recentHigh = ta.highest(high, smtValid + 1)
+
+var float slLvl = na
+var float tpLvl = na
+
+f_qty(entry, stop) =>
+    dist = math.abs(entry - stop)
+    dist > 0 ? strategy.equity * riskPct / 100 / (dist * syminfo.pointvalue) : na
+
+if longSig
+    slLvl := math.min(bullStopRef, recentLow) - marginPip * pip
+    tpLvl := close + (close - slLvl) * rr
+    strategy.entry("Achat", strategy.long, qty = f_qty(close, slLvl), comment = "SMT + englobante")
+    strategy.exit("Sortie achat", "Achat", stop = slLvl, limit = tpLvl, comment_loss = "SL", comment_profit = "TP")
+    line.new(bullX1, bullY1, bullX2, bullY2, color = color.teal, width = 2)
+    label.new(bullX2, bullY2, "SMT", style = label.style_label_up, color = color.teal, textcolor = color.white, size = size.tiny)
+    alert("ACHAT " + syminfo.ticker + " @ " + str.tostring(close, format.mintick) + " | SL " + str.tostring(slLvl, format.mintick) + " | TP " + str.tostring(tpLvl, format.mintick), alert.freq_once_per_bar_close)
+
+if shortSig
+    slLvl := math.max(bearStopRef, recentHigh) + marginPip * pip
+    tpLvl := close - (slLvl - close) * rr
+    strategy.entry("Vente", strategy.short, qty = f_qty(close, slLvl), comment = "SMT + englobante")
+    strategy.exit("Sortie vente", "Vente", stop = slLvl, limit = tpLvl, comment_loss = "SL", comment_profit = "TP")
+    line.new(bearX1, bearY1, bearX2, bearY2, color = color.maroon, width = 2)
+    label.new(bearX2, bearY2, "SMT", style = label.style_label_down, color = color.maroon, textcolor = color.white, size = size.tiny)
+    alert("VENTE " + syminfo.ticker + " @ " + str.tostring(close, format.mintick) + " | SL " + str.tostring(slLvl, format.mintick) + " | TP " + str.tostring(tpLvl, format.mintick), alert.freq_once_per_bar_close)
+
+// === AFFICHAGE ===
+inPos = strategy.position_size != 0
+plot(inPos ? slLvl : na, "Stop-loss", color = color.red, style = plot.style_linebr, linewidth = 2)
+plot(inPos ? tpLvl : na, "Take-profit", color = color.lime, style = plot.style_linebr, linewidth = 2)
+
+zb1 = plot(showZones and useCtx ? zBT : na, "FVG haussier haut", color = color.new(color.green, 70), style = plot.style_linebr)
+zb2 = plot(showZones and useCtx ? zBB : na, "FVG haussier bas", color = color.new(color.green, 70), style = plot.style_linebr)
+fill(zb1, zb2, color = color.new(color.green, 88))
+zs1 = plot(showZones and useCtx ? zST : na, "FVG baissier haut", color = color.new(color.red, 70), style = plot.style_linebr)
+zs2 = plot(showZones and useCtx ? zSB : na, "FVG baissier bas", color = color.new(color.red, 70), style = plot.style_linebr)
+fill(zs1, zs2, color = color.new(color.red, 88))
+
+plotshape(longSig,  "Achat", shape.labelup,   location.belowbar, color.green, text = "BUY",  textcolor = color.white, size = size.small)
+plotshape(shortSig, "Vente", shape.labeldown, location.abovebar, color.red,   text = "SELL", textcolor = color.white, size = size.small)
