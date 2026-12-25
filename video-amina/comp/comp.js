@@ -69,7 +69,7 @@ async function render(t){
  }else if(act==3){
   const u=P(t,B2,B3-B2),t9=ps(9);await draw(bg,'tresses',u,{z:1.02+.06*u});
   const co=ps(8)-.05;letters('ch1',t,w(7,'elle')-.1,{out:co});letters('ch2',t,w(7,'tout')-.05,{out:co+.05});
-  const hs=w(8,'raconté');bg.style.filter=t<hs?`brightness(${L(.62,.42,P(t,co,.3))})`:`brightness(${L(.42,1,io(P(t,hs,.6)))})`;
+  const hs=w(8,'raconté');bg.style.filter=t<hs?`brightness(${L(.85,.5,P(t,co,.3))})`:`brightness(${L(.5,1.4,io(P(t,hs,.6)))})`;
   for(let i=0;i<3;i++){const e=$('j'+i),i0=co+i*.08,k=ex(P(t,i0,.6)),g0=w(8,'catalogue')-.1,gk=io(P(t,g0+(2-i)*.04,.42)),o=ei(P(t,hs-.1,.4));await flask(e,.03+i*.13);st(e,{x:L([90,350,610][i],340+i*10,gk),y:L(480,540-i*14,gk)+(1-k)*900+o*1500,z:L(0,i*30,gk),r:L([-8,2,9][i],(i-1)*2,gk)-o*14,ry:L([18,0,-18][i],0,gk),o:P(t,i0,.1)*(1-P(t,hs+.32,.05))});e.firstChild.firstChild.style.filter='saturate(.25) brightness(.8)';e.querySelectorAll('path').forEach(p=>dash(p,0))}
   const rk=P(t,w(8,'vraie')-.1,.25);st('rec',{o:rk});$('rec').firstChild.style.opacity=(t*1.6)%1<.6?1:.25;$('rect').textContent='SON HISTOIRE   00:'+String(Math.max(0,Math.floor((t-hs)*1))).padStart(2,'0');
   const g=$('wave').getContext('2d');g.clearRect(0,0,1080,1920);if(rk>0){const by=w(9,'quatorze')-.1,hh=1;for(let i=0;i<61;i++){const q=Math.abs(i-30)/30,a=env(t-q*.42)*(1-q*.75)*rk,h=8+a*150*(.55+.45*Math.sin(i*1.7+t*9))*hh;g.fillStyle=`rgba(251,191,36,${.95-.6*q})`;g.beginPath();g.roundRect(145+i*13,1335-h/2,7,h,3.5);g.fill()}}
@@ -80,7 +80,7 @@ async function render(t){
   await draw(bg,'tresses',.5,{z:1.5,f:'none'});bg.style.filter='blur(34px) brightness(.38)';
   const k=ex(P(t,B3-.02,1)),li=w(11,'lien'),pg=w(11,'page')-.25,wv=w(11,'wave'),om=w(11,'orange'),c2=w(11,'deux'),fin=w(11,'clics')+.12;
   const zo=io(P(t,w(11,'encaisse'),.7));st('ph',{y:(1-k)*900+Math.sin(t*1.2)*6+30,z:-60+zo*50,ry:L(-52,-15,k)+30*io(P(t,pg-.3,1.2))-zo*7+Math.sin(t*.9)*2,rx:L(28,7,k)-3*zo,r:L(8,2,k)-2*zo});
-  await draw($('pvc'),'tresses',((t-B3)*.22)%1,{});$('views').textContent=fr(120*Math.pow(10,2.6*io(P(t,B3+.1,1.9))))+' vues';
+  await draw($('pvc'),'tresses',((t-B3)*.22)%1,{f:'brightness(1.45)'});$('views').textContent=fr(120*Math.pow(10,2.6*io(P(t,B3+.1,1.9))))+' vues';
   const sl=io(P(t,pg,.42));st('pv',{x:-160*sl,o:1-.6*sl});st('pp',{x:508*(1-sl)});await draw($('ppc'),'flacons',.1+.1*P(t,pg,4),{z:1,y:10});
   $('lk').style.transform=`scale(${1-.06*Math.sin(Math.PI*P(t,pg-.28,.24))})`;
   const sel=P(t,c2,.1);[['p1',wv,0,'#1DC8F1'],['p2',om,1,'#FF7900']].forEach(([e,t0,i,c])=>{const a=spr(t-t0+.05,1.8,7);st(e,{s:t<t0-.05?.94:L(.94,1,a),o:t<t0-.05?.35:i?1-.55*sel:1});$(e).style.boxShadow=t>=t0-.05?`0 0 0 5px ${c},0 14px 50px ${c}88`:'none'});
@@ -99,7 +99,7 @@ async function render(t){
  }else{
   const q2=ps(15)-.1,pr=w(14,'produit'),ct=ps(16)-.1;
   if(t<q2){const off=ex(P(t,pr+.25,.35));await draw(bg,'flacons',.02+.1*P(t,B4,3),{z:.82,y:330});bg.style.filter=`brightness(${L(1.05,.12,off)}) saturate(${1-.8*off})`;grade=`radial-gradient(42% 34% at 50% 62%,#0000 40%,#070A12 100%),linear-gradient(#070A12 18%,#0000 46%)`}
-  else{const u=P(t,q2,A[5]-q2);await draw(bg,'amina',.5+.5*u,{z:1.12+.08*u,y:180});bg.style.filter=`brightness(${.5*ex(P(t,q2,.8))}) saturate(1.15)`;grade='linear-gradient(#070A12d9 10%,#070A1280 50%,#070A12cc)'}
+  else{const u=P(t,q2,A[5]-q2);await draw(bg,'amina',.5+.5*u,{z:1.12+.08*u,y:180});bg.style.filter=`brightness(${.95*ex(P(t,q2,.8))}) saturate(1.15)`;grade='linear-gradient(#070A12d9 10%,#070A1280 50%,#070A12cc)'}
   st('q1',{o:P(t,B4+.05,.2)*(1-P(t,q2-.05,.12)),y:(1-eo(P(t,B4+.02,.5)))*36,s:1+.03*P(t,B4,3)});$('pst').style.transform=`scaleX(${io(P(t,pr+.2,.28))})`;
   const up=io(P(t,ct,.5));st('q2',{y:-120*up,s:1-.08*up,o:t<q2?0:1});st('q2a',{o:P(t,q2+.02,.18),y:(1-eo(P(t,q2,.4)))*30});letters('q2b',t,w(15,'une')-.1,{g:.02});letters('q2c',t,w(15,'histoire')-.12,{g:.035,d:.7});
   const h=w(15,'histoire');gold=0;st('sub',{o:P(t,ct+.05,.15),y:(1-eo(P(t,ct+.05,.4)))*24});const m=w(16,'méthode')-.1,ck=t-m;st('cta',{o:P(t,m,.08),s:ck<=0?.7:L(.7,1,spr(ck,1.6,7))*(1+.018*Math.sin(Math.max(0,ck-.7)*5.5)*P(t,m+.7,.2)),y:(1-eo(P(t,m,.4)))*60});$('sh').style.left=L(-260,1060,io(P(t,m+.45,.9)))+'px';$('arr').style.transform=`translateX(${7*Math.sin(t*7)}px)`;
