@@ -90,7 +90,7 @@ async function render(t){
  }else if(act==4&&t<t4c){
   const r0=w(12,'rupture'),k=P(t,t4b+.1,r0-t4b-.15),u=Math.pow(k,1.25),hit=t>=r0;await draw(bg,'vide',u,{z:1.16+.04*P(t,t4b,3),y:120});bg.style.filter=hit?`brightness(${L(1,.5,ex(P(t,r0,.2)))}) saturate(.7)`:'none';
   const n=Math.round(50*u);$('sn').innerHTML=n+'<span style="font-size:52px;color:#94a3b8"> / 50</span>';$('sj').textContent='JOUR '+(1+Math.min(3,Math.floor(u*4)));st('sold',{o:P(t,t4b+.05,.2)});
-  NT.forEach((q,i)=>{const e='n'+i,i0=t4b+.12+i*.17,j=ex(P(t,i0,.5)),after=NT.reduce((s,_,m)=>s+(m>i?ex(P(t,t4b+.12+m*.17,.5)):0),0),o=hit?1-P(t,r0-.02,.1):1;st(e,{y:300+after*152+(1-j)*-160,z:-after*26,s:1,rx:(1-j)*50,o:P(t,i0,.08)*o*cl(5.6-after)})});
+  NT.forEach((q,i)=>{const e='n'+i,i0=t4b+.12+i*.17,j=ex(P(t,i0,.5)),after=NT.reduce((s,_,m)=>s+(m>i?ex(P(t,t4b+.12+m*.17,.5)):0),0),o=hit?1-P(t,r0-.02,.1):1;st(e,{y:300+after*152+(1-j)*-36,z:-after*26,s:1,rx:(1-j)*50,o:P(t,i0,.08)*o*cl(5.6-after)})});
   const sk=P(t,r0,.13);st('stamp',{o:P(t,r0,.03),s:L(2.6,1,sk*sk)*(1+.02*P(t,r0+.13,2)),r:-8});shake(r0+.12,30);
  }else if(act==4){
   bg.style.opacity=0;const c=w(13,'cent'),k=io(P(t,t4c+.1,c+.25-t4c)),n=100*ei(k)**.6;$('n100').textContent=Math.round(n);const done=t>=c+.33;st('n100',{s:(.82+.18*k)*(done?1+.09*Math.exp(-7*(t-c-.33))*Math.cos((t-c-.33)*16):1)});$('n100').style.color=done?'#FBBF24':'#F8FAFC';$('n100').style.textShadow=done?'0 0 120px #f59e0b88':'none';st('ncl',{o:P(t,w(13,'clientes')-.05,.12),y:(1-eo(P(t,w(13,'clientes')-.05,.35)))*30});
