@@ -1,0 +1,87 @@
+<!doctype html><meta charset=utf-8><title>Amina</title>
+<style>
+@font-face{font-family:J;src:url(fonts/plus-jakarta-sans-latin-wght-normal.woff2);font-weight:200 800}
+@font-face{font-family:PF;src:url(fonts/playfair-display-latin-600-italic.woff2);font-style:italic}
+@font-face{font-family:I;src:url(fonts/inter-latin-wght-normal.woff2);font-weight:100 900}
+:root{--or:#F59E0B;--or2:#FBBF24;--v:#10B981;--r:#EF4444;--b:#F8FAFC;--n:#070A12}
+*{margin:0;box-sizing:border-box}html,body{width:1080px;height:1920px;overflow:hidden;background:var(--n);color:var(--b);font-family:J;font-weight:800;word-spacing:.06em}
+.a,canvas,svg.full{position:absolute;left:0;top:0}#stage{position:absolute;inset:0;transform-origin:50% 45%}
+.sc{position:absolute;inset:0;perspective:1200px;overflow:hidden}.c{position:absolute;left:0;width:1080px;text-align:center}
+.fill{position:absolute;inset:0}.ch{display:inline-block;overflow:hidden;vertical-align:bottom;padding:.06em 0 .12em;margin:-.06em 0 -.12em}.ch>i{display:inline-block;font-style:inherit}
+.lab{font:600 34px I;letter-spacing:.14em;color:#cbd5e1}
+.card{position:absolute;width:400px;height:560px;border-radius:34px;background:linear-gradient(160deg,#ffffff2e,#ffffff10);border:1.5px solid #ffffff45;backdrop-filter:blur(22px);box-shadow:0 50px 90px #000a;padding:20px}
+.card .im{height:400px;border-radius:20px;overflow:hidden;position:relative;background:#140d08}.card canvas{width:100%;height:100%;position:static}
+.card b{display:block;font:700 36px I;margin:18px 6px 4px}.card span{font:600 34px I;color:#cbd5e1;margin-left:6px}
+.phone{position:absolute;left:270px;top:215px;width:540px;height:1130px;border-radius:78px;background:#0c0e13;transform-style:preserve-3d;box-shadow:inset 0 0 0 3px #8a6a3a,inset 0 0 0 12px #050608,0 80px 140px #000d}
+.scr{position:absolute;inset:16px;border-radius:64px;overflow:hidden;background:#0B0F19}
+.pg{position:absolute;inset:0}.isl{position:absolute;left:50%;top:20px;width:140px;height:38px;margin-left:-70px;border-radius:20px;background:#000;z-index:9}
+.pay{position:absolute;left:28px;right:28px;height:112px;border-radius:26px;display:flex;align-items:center;gap:20px;padding:0 24px;font:700 33px I;background:#fff;color:#0b0f19}
+.pay i{width:62px;height:62px;border-radius:17px}.nt{position:absolute;left:130px;width:820px;height:132px;border-radius:34px;background:linear-gradient(120deg,#1a2233f2,#0f1626f2);border:1.5px solid #ffffff2b;display:flex;align-items:center;padding:0 30px;gap:24px;box-shadow:0 30px 60px #000a}
+.nt i{width:70px;height:70px;border-radius:20px;flex:none}.nt div{flex:1;font:500 27px I;color:#b6c0d0;line-height:1.35}.nt div b{color:#fff;font-weight:700;font-size:31px}.nt u{text-decoration:none;font:800 38px J;color:#34D399;white-space:nowrap}
+.stamp{position:absolute;left:110px;width:860px;top:560px;border:12px solid var(--r);border-radius:26px;color:var(--r);text-align:center;padding:34px 0 38px;font-size:112px;line-height:1;letter-spacing:-.01em;background:#0a0606b8}
+.stamp small{display:block;font:700 44px I;letter-spacing:.12em;margin-top:22px;color:#fecaca}
+.an{font:700 40px I;letter-spacing:.05em;padding:14px 26px;background:var(--b);color:#0b0f19;position:absolute;white-space:nowrap;border-radius:8px}
+#cap{position:absolute;left:100px;width:880px;top:1425px;height:170px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 17px;font-size:60px;line-height:1.22;text-shadow:0 3px 6px #000,0 0 30px #000c;letter-spacing:-.01em}
+#cap span{display:inline-block}
+.play{font-family:PF;font-style:italic;font-weight:600}
+#cta{position:absolute;left:100px;width:880px;top:1010px;height:160px;border-radius:80px;background:linear-gradient(100deg,#F59E0B,#FCD34D 55%,#F59E0B);color:#1a1002;display:flex;align-items:center;justify-content:center;gap:26px;font-size:50px;overflow:hidden;box-shadow:0 30px 90px #f59e0b55}
+</style>
+<body><div id=stage>
+<canvas id=bg width=1080 height=1920></canvas>
+<div class=fill id=grade></div>
+<div class=sc id=s1>
+ <div class=c id=money style="top:330px;font-size:204px;letter-spacing:-.05em;line-height:1;color:var(--or2)"></div>
+ <div class=c id=fcfa style="top:565px"></div>
+ <canvas id=fg width=1080 height=1920></canvas>
+ <div class=c id=f50 style="top:130px;font-size:230px;line-height:1;letter-spacing:-.05em"></div>
+ <div class=c id=f50b style="top:352px;font-size:66px;letter-spacing:.2em;color:var(--or2)"></div>
+ <div id=days style="position:absolute;left:120px;top:210px;width:840px"><div class=lab id=dl style="font-size:44px;margin-bottom:26px"></div><div id=ticks style="display:flex;gap:10px"></div></div>
+ <div class=c id=zero style="top:270px;font-size:760px;line-height:1;letter-spacing:-.06em;color:var(--r)">0</div>
+ <div class=c id=vente style="top:1040px;font-size:190px;line-height:1;letter-spacing:.02em">VENTE</div>
+</div>
+<div class=sc id=s2></div>
+<div class=sc id=s2b><svg class=full id=braid width=1080 height=1920></svg>
+ <div class=c id=d0 style="top:420px;font:600 56px I;color:#94a3b8">Les gens achètent</div>
+ <div class=c id=d1 style="top:520px;font-size:250px;line-height:.98;letter-spacing:-.05em">LA FIN</div>
+ <div class=c id=d2 style="top:775px;font-size:96px;line-height:1;color:#cbd5e1">D’UNE</div>
+ <div class=c id=d3 style="top:885px;font-size:182px;line-height:1;letter-spacing:-.05em;color:var(--or2)">DOULEUR.</div></div>
+<div class=sc id=s3>
+ <div class=c id=ch style="top:560px;font-size:150px;line-height:1.02;letter-spacing:-.045em;text-shadow:0 10px 60px #000"><div id=ch1></div><div id=ch2 style="color:var(--or2)"></div></div>
+ <div id=pile class=fill style="perspective:1200px"></div>
+ <svg class=full id=ann width=1080 height=1920 fill=none stroke-linecap=round></svg>
+ <div class=an id=an1 style="left:90px;top:300px">DOULEUR RÉELLE</div>
+ <div class=an id=an2 style="left:560px;top:1210px;background:var(--or2)">PREUVE FILMÉE</div>
+ <div id=badge style="position:absolute;left:330px;top:540px;width:420px;height:420px"><svg width=420 height=420 id=ring></svg><div class=c style="width:420px;top:84px;font-size:180px;line-height:1;letter-spacing:-.05em" id=b14>14</div><div class=c style="width:420px;top:270px;font-size:52px;letter-spacing:.16em;color:var(--or2)">JOURS</div></div>
+ <canvas id=wave width=1080 height=1920></canvas>
+ <div id=rec style="position:absolute;left:90px;top:210px;font:600 34px I;display:flex;gap:16px;align-items:center"><i style="width:22px;height:22px;border-radius:50%;background:var(--r)"></i><span id=rect></span></div>
+</div>
+<div class=sc id=s4>
+ <div class=phone id=ph><div class=scr><div class=isl></div>
+  <div class=pg id=pv><canvas id=pvc width=508 height=1098></canvas><div class=fill style="background:linear-gradient(#0003 40%,#000b)"></div>
+   <div style="position:absolute;left:32px;bottom:150px;font:700 40px/1.2 J">Mes tempes cassées.<br>14 jours après.</div>
+   <div id=views style="position:absolute;left:32px;top:92px;font:700 34px I"></div>
+   <div id=lk style="position:absolute;left:28px;right:28px;bottom:36px;height:88px;border-radius:24px;background:var(--or2);color:#1a1002;font:700 33px I;display:grid;place-items:center">Voir la page  →</div></div>
+  <div class=pg id=pp style="background:#0B0F19"><canvas id=ppc width=508 height=470 style="height:470px"></canvas><div style="position:absolute;top:360px;left:0;right:0;height:112px;background:linear-gradient(#0B0F1900,#0B0F19)"></div>
+   <div style="position:absolute;left:30px;top:490px"><div style="font:800 42px J">Huile capillaire</div><div style="font:500 28px I;color:#94a3b8;margin-top:8px">Tempes fragilisées, 14 jours</div><div style="font:800 58px J;color:var(--or2);margin-top:20px">6 900 FCFA</div></div>
+   <div class=pay id=p1 style="top:738px"><i style="background:#1DC8F1"></i>Wave</div><div class=pay id=p2 style="top:868px"><i style="background:#FF7900"></i>Orange Money</div><div class=pay id=p3 style="top:1016px;height:62px;height:70px;border-radius:22px;justify-content:center;background:var(--or2);color:#1a1002;font-size:30px">Payer 6 900 FCFA</div>
+   <div class=fill id=ok style="background:#0B0F19f2;display:grid;place-content:center;justify-items:center;gap:34px"><svg width=210 height=210 viewBox="0 0 210 210" fill=none stroke-linecap=round stroke-linejoin=round><circle id=okc cx=105 cy=105 r=94 stroke=#10B981 stroke-width=12 transform="rotate(-90 105 105)"/><path id=okp d="M62 108l30 30 58-62" stroke=#10B981 stroke-width=16 /></svg><div style="font:800 46px J">Paiement reçu</div><div style="font:700 38px I;color:#34D399">+6 900 FCFA</div></div></div>
+  <div id=tap style="position:absolute;width:90px;height:90px;border-radius:50%;background:#ffffff66;border:4px solid #fff"></div>
+ </div></div>
+ <div id=clic style="position:absolute;left:0;width:1080px;text-align:center;top:122px;font-size:72px"></div>
+</div>
+<div class=sc id=s4b><div id=sold style="position:absolute;left:130px;top:150px;width:820px;display:flex;justify-content:space-between;align-items:flex-end"><span class=lab id=sj style="font-size:44px"></span><span id=sn style="font-size:96px;line-height:1;letter-spacing:-.04em"></span></div><div id=nts></div>
+ <div class=stamp id=stamp>RUPTURE<br>DE STOCK<small>50 / 50 VENDUS</small></div></div>
+<div class=sc id=s4c><svg class=full id=curve width=1080 height=1920 fill=none></svg><div class=c id=n100 style="top:270px;font-size:430px;line-height:1;letter-spacing:-.06em"></div><div class=c id=ncl style="top:715px;font-size:96px;letter-spacing:.14em;color:var(--or2)">CLIENTES</div></div>
+<div class=sc id=s5>
+ <div class=c id=q1 style="top:330px;font:600 74px/1.2 J;color:#94a3b8">Tu n’as pas besoin<br>d’un meilleur <span id=prod style="position:relative;display:inline-block;color:#e2e8f0">produit.<i id=pst style="position:absolute;left:-10px;right:-10px;top:58%;height:9px;background:var(--r);transform-origin:0 50%"></i></span></div>
+ <div class="c" id=q2 style="top:400px"><div style="font:600 74px J" id=q2a>Tu as besoin</div><div class=play id=q2b style="font-size:122px;line-height:1.12;margin-top:22px"></div><div class=play id=q2c style="font-size:216px;line-height:1.1;color:var(--or2);letter-spacing:-.02em"></div></div>
+ <div class=c id=sub style="top:905px;font:600 44px I;color:#e2e8f0">Abonne-toi</div>
+ <div id=cta><span>MÉTHODE COMPLÈTE EN BIO</span><span id=arr>→</span><i id=sh style="position:absolute;top:-40px;width:120px;height:260px;background:#ffffff90;filter:blur(26px);transform:rotate(18deg)"></i></div>
+</div>
+<canvas id=dust width=1080 height=1920></canvas>
+<div class=fill style="background:radial-gradient(120% 85% at 50% 42%,#0000 52%,#05070db8 100%)"></div>
+</div>
+<div class=fill id=leak style="mix-blend-mode:screen"></div><div class=fill id=flash></div>
+<div class=fill style="background:linear-gradient(#0000 66%,#05070dcc 78%,#05070d99)"></div>
+<div id=cap></div>
+<script src=timeline.js></script><script src=comp.js></script>

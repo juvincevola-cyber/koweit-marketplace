@@ -1,0 +1,5 @@
+// planche de controle : node etats.js sortie.jpg colonnes t1,t2,... '{"seq":n}'
+const {chromium}=require('playwright'),{execFileSync}=require('child_process'),fs=require('fs'),os=require('os');(async()=>{const[,,out,cols,ts,seq]=process.argv;const d=fs.mkdtempSync(os.tmpdir()+'/et');const b=await chromium.launch({args:['--allow-file-access-from-files']});const T=ts.split(',').map(Number);
+await Promise.all([0,1].map(async k=>{const p=await b.newPage({viewport:{width:1080,height:1920},deviceScaleFactor:.36});p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(`window.SEQ=${seq}`);await p.goto('file://'+__dirname+'/index.html');await p.evaluate(()=>ready);
+for(let i=k;i<T.length;i+=2){try{await p.evaluate(t=>render(t),T[i])}catch(e){console.log(T[i],e.message.slice(0,300))}await p.screenshot({path:`${d}/${String(i).padStart(3,'0')}.png`})}}));await b.close();
+execFileSync('ffmpeg',['-v','error','-y','-i',d+'/%03d.png','-vf',`tile=${cols}x${Math.ceil(T.length/cols)}:padding=6`,'-frames:v','1','-q:v','3',out])})()
